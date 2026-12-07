@@ -200,14 +200,15 @@ public class MainActivity extends Activity implements LocationListener {
         });
         telBtn.setOnClickListener(v -> telefonAc());
         // Kapak kare olsun: yüksekliği kadar genişlik
-        kapak.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            int h = b - t;
-            View ebeveyn = (View) v.getParent();
-            int sinir = ebeveyn.getWidth() - ebeveyn.getPaddingLeft() - ebeveyn.getPaddingRight();
-            if (sinir > 0) h = Math.min(h, sinir);
-            if (h > 0 && v.getLayoutParams().width != h) {
-                v.getLayoutParams().width = h;
-                v.post(v::requestLayout);
+        // Kapak: alanın kısa kenarının %70'i kadar bir kare, ortada
+        View kapakAlan = findViewById(R.id.kapakAlan);
+        kapakAlan.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            int kenar = (int) (Math.min(r - l, b - t) * 0.70f);
+            android.view.ViewGroup.LayoutParams lp = kapak.getLayoutParams();
+            if (kenar > 0 && lp.width != kenar) {
+                lp.width = kenar;
+                lp.height = kenar;
+                kapak.post(kapak::requestLayout);
             }
         });
         oncekiV = findViewById(R.id.onceki);
@@ -459,11 +460,13 @@ public class MainActivity extends Activity implements LocationListener {
     private void ilerlemeGuncelle() {
         if (fytOnde()) {
             long sure = fyt.sureMs;
+            long k = fyt.konum();
             if (sure <= 0) {
-                sureleriSifirla();
+                ilerleme.setProgress(0);
+                gecen.setText(k > 0 ? sureYaz(k) : "");
+                toplam.setText(k > 0 ? "süre bilinmiyor" : "");
                 return;
             }
-            long k = fyt.konum();
             ilerleme.setProgress((int) (k * 1000 / sure));
             gecen.setText(sureYaz(k));
             toplam.setText(sureYaz(sure));
@@ -598,7 +601,8 @@ public class MainActivity extends Activity implements LocationListener {
         if (fyt != null) {
             sb.append("   şarkı: ").append(fyt.baslik).append(" | ").append(fyt.sanatci)
                     .append(" | çalıyor=").append(fyt.caliyor)
-                    .append(" | kaynak=").append(fyt.kaynakId).append('\n');
+                    .append(" | kaynak=").append(fyt.kaynakId)
+                    .append(" | süre=").append(fyt.sureMs).append(" konum=").append(fyt.konumMs).append('\n');
         }
 
         sb.append("\nSon sinyaller:\n");
@@ -629,6 +633,7 @@ public class MainActivity extends Activity implements LocationListener {
 
     private static String sureYaz(long ms) {
         long sn = ms / 1000;
+        if (sn >= 3600) return String.format(Locale.US, "%d:%02d:%02d", sn / 3600, (sn % 3600) / 60, sn % 60);
         return String.format(Locale.US, "%d:%02d", sn / 60, sn % 60);
     }
 
@@ -1095,7 +1100,7 @@ public class MainActivity extends Activity implements LocationListener {
         ayrac.setBackgroundColor(gece ? 0xFF2A2E34 : 0x55FFFFFF);
 
         ilerleme.setProgressTintList(ColorStateList.valueOf(yaziRenk));
-        ilerleme.setProgressBackgroundTintList(ColorStateList.valueOf(iz));
+        ilerleme.setProgressBackgroundTintList(ColorStateList.valueOf(gece ? 0x33FFFFFF : 0x55FFFFFF));
         kaynak.setTextColor(vurgu);
         havaIkon.setColorFilter(yaziRenk);
 
