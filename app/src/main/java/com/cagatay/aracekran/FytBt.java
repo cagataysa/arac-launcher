@@ -32,7 +32,8 @@ final class FytBt {
     private static final int MODUL_ANA = 0, MODUL_BT = 2;
     // Bluetooth modülü güncelleme kodları
     private static final int U_BASLIK = 0, U_SANATCI = 1, U_SURE = 2, U_DURUM = 13, U_ALBUM = 26, U_KONUM = 28;
-    private static final int[] BT_KODLARI = {U_BASLIK, U_SANATCI, U_SURE, U_DURUM, U_ALBUM, U_KONUM};
+    /** Firmware'e göre süre/konum kodları değişebildiği için 0..79 arası tüm kodlar dinlenir. */
+    private static final int KOD_SAYISI = 80;
     // Bluetooth modülü komutları
     private static final int C_ONCEKI = 0, C_SONRAKI = 1, C_OYNAT_DURAKLAT = 2;
 
@@ -48,6 +49,10 @@ final class FytBt {
     volatile long sureMs = 0, konumMs = 0, konumZamani = 0, sonGuncelleme = 0;
     volatile int kaynakId = -1;
     volatile String durumNotu = "bağlanmadı";
+    volatile boolean konumGeldi = false;
+
+    /** Teşhis için: her koddan gelen son değer. */
+    final java.util.TreeMap<Integer, String> sonDegerler = new java.util.TreeMap<>();
 
     FytBt(Context ctx, Dinleyici dinleyici) {
         this.ctx = ctx.getApplicationContext();
@@ -67,7 +72,7 @@ final class FytBt {
                 btModul = modulAl(servis, MODUL_BT);
                 anaModul = modulAl(servis, MODUL_ANA);
                 if (btModul != null) {
-                    for (int k : BT_KODLARI) kaydet(btModul, geriCagri(MODUL_BT), k);
+                    for (int k = 0; k < KOD_SAYISI; k++) kaydet(btModul, geriCagri(MODUL_BT), k);
                     durumNotu = "bağlı";
                 } else {
                     durumNotu = "servis var, BT modülü yok";
@@ -111,6 +116,7 @@ final class FytBt {
 
     /** Şu anki çalma konumu (ms), çalıyorsa geçen süre eklenir. */
     long konum() {
+        if (!konumGeldi) return -1;
         long k = konumMs;
         if (caliyor && konumZamani > 0) k += SystemClock.elapsedRealtime() - konumZamani;
         if (sureMs > 0) k = Math.min(k, sureMs);
@@ -186,6 +192,18 @@ final class FytBt {
     private void guncelle(int modul, int kod, int[] ints, String[] strs) {
         int sayi = ints != null && ints.length > 0 ? ints[0] : 0;
         String yazi = strs != null && strs.length > 0 && strs[0] != null ? strs[0] : "";
+        if (modul == MODUL_BT) {
+            StringBuilder ozet = new StringBuilder();
+            if (ints != null && ints.length > 0) ozet.append(java.util.Arrays.toString(ints));
+            if (strs != null && strs.length > 0) {
+                String st = java.util.Arrays.toString(strs);
+                if (st.length() > 40) st = st.substring(0, 40) + "…";
+                ozet.append(' ').append(st);
+            }
+            synchronized (sonDegerler) {
+                sonDegerler.put(kod, ozet.toString().trim());
+            }
+        }
         if (modul == MODUL_ANA) {
             if (kod == 0) kaynakId = sayi;
             return;
@@ -198,11 +216,14 @@ final class FytBt {
             case U_KONUM:
                 konumMs = sayi;
                 konumZamani = SystemClock.elapsedRealtime();
+                konumGeldi = true;
                 break;
             case U_DURUM:
+                if (konumGeldi) {
+                    konumMs = konum();
+                    konumZamani = SystemClock.elapsedRealtime();
+                }
                 caliyor = sayi == 1;
-                konumMs = konum();
-                konumZamani = SystemClock.elapsedRealtime();
                 break;
             default: return;
         }

@@ -462,11 +462,13 @@ public class MainActivity extends Activity implements LocationListener {
             long sure = fyt.sureMs;
             long k = fyt.konum();
             if (sure <= 0) {
+                // Gerçek konum/süre gelmiyorsa uydurma bir sayaç gösterme
                 ilerleme.setProgress(0);
-                gecen.setText(k > 0 ? sureYaz(k) : "");
-                toplam.setText(k > 0 ? "süre bilinmiyor" : "");
+                gecen.setText(k >= 0 ? sureYaz(k) : "");
+                toplam.setText("");
                 return;
             }
+            if (k < 0) k = 0;
             ilerleme.setProgress((int) (k * 1000 / sure));
             gecen.setText(sureYaz(k));
             toplam.setText(sureYaz(sure));
@@ -603,6 +605,13 @@ public class MainActivity extends Activity implements LocationListener {
                     .append(" | çalıyor=").append(fyt.caliyor)
                     .append(" | kaynak=").append(fyt.kaynakId)
                     .append(" | süre=").append(fyt.sureMs).append(" konum=").append(fyt.konumMs).append('\n');
+            sb.append("   BT kodları (kod: son değer):\n");
+            synchronized (fyt.sonDegerler) {
+                if (fyt.sonDegerler.isEmpty()) sb.append("      (henüz yok)\n");
+                for (java.util.Map.Entry<Integer, String> e : fyt.sonDegerler.entrySet()) {
+                    sb.append("      ").append(e.getKey()).append(": ").append(e.getValue()).append('\n');
+                }
+            }
         }
 
         sb.append("\nSon sinyaller:\n");
