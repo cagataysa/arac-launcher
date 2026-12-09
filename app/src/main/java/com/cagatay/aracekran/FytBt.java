@@ -32,6 +32,8 @@ final class FytBt {
     private static final int MODUL_ANA = 0, MODUL_BT = 2;
     // Bluetooth modülü güncelleme kodları
     private static final int U_BASLIK = 0, U_SANATCI = 1, U_SURE = 2, U_DURUM = 13, U_ALBUM = 26, U_KONUM = 28;
+    /** Bu ünitede (CQ131 yazılımı) toplam süre 4. kodla, milisaniye olarak geliyor. */
+    private static final int U_SURE_2 = 4;
     /** Firmware'e göre süre/konum kodları değişebildiği için 0..79 arası tüm kodlar dinlenir. */
     private static final int KOD_SAYISI = 80;
     // Bluetooth modülü komutları
@@ -212,8 +214,10 @@ final class FytBt {
             case U_BASLIK: baslik = yazi; break;
             case U_SANATCI: sanatci = yazi; break;
             case U_ALBUM: album = yazi; break;
-            case U_SURE: sureMs = sayi; break;
+            case U_SURE: if (sayi > 0) sureMs = sayi; break;
+            case U_SURE_2: if (sayi > 0) sureMs = sayi; break;
             case U_KONUM:
+                if (sayi <= 0 && !konumGeldi) break; // hiç konum göndermeyen ünite: 0'ları yok say
                 konumMs = sayi;
                 konumZamani = SystemClock.elapsedRealtime();
                 konumGeldi = true;

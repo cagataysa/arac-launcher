@@ -461,19 +461,26 @@ public class MainActivity extends Activity implements LocationListener {
         if (fytOnde()) {
             long sure = fyt.sureMs;
             long k = fyt.konum();
+            if (k < 0) {
+                // Telefon konumu göndermiyor: çubuğu gizle, sadece toplam süreyi göster
+                ilerleme.setVisibility(View.INVISIBLE);
+                gecen.setText("");
+                toplam.setText(sure > 0 ? "Toplam " + sureYaz(sure) : "");
+                return;
+            }
+            ilerleme.setVisibility(View.VISIBLE);
             if (sure <= 0) {
-                // Gerçek konum/süre gelmiyorsa uydurma bir sayaç gösterme
                 ilerleme.setProgress(0);
-                gecen.setText(k >= 0 ? sureYaz(k) : "");
+                gecen.setText(sureYaz(k));
                 toplam.setText("");
                 return;
             }
-            if (k < 0) k = 0;
-            ilerleme.setProgress((int) (k * 1000 / sure));
+            ilerleme.setProgress((int) (Math.min(k, sure) * 1000 / sure));
             gecen.setText(sureYaz(k));
             toplam.setText(sureYaz(sure));
             return;
         }
+        ilerleme.setVisibility(View.VISIBLE);
         if (aktif == null) return;
         MediaMetadata m = aktif.getMetadata();
         PlaybackState s = aktif.getPlaybackState();
