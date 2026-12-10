@@ -269,7 +269,6 @@ final class FytBt {
         if (baslik == null || baslik.isEmpty()) return;
         boolean ilkGelis = sarkiAnahtari == null;   // bağlanınca gelen ilk şarkı: ortasından girmiş olabiliriz
         sarkiAnahtari = anahtar;
-        sureMs = 0;                                 // yeni şarkının süresi ayrıca gelecek
         baslangicGoruldu = !ilkGelis;
         sayacMs = 0;
         sayacZamani = caliyor ? SystemClock.elapsedRealtime() : 0;
