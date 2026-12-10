@@ -53,6 +53,11 @@ final class FytBt {
     volatile String durumNotu = "bağlanmadı";
     volatile boolean konumGeldi = false;
 
+    // Telefon konum göndermediğinde kendi sayacımız: yalnızca şarkının başladığını gördüysek
+    private String sarkiAnahtari = null;      // baslik|sanatci; null = bağlandıktan sonra henüz şarkı gelmedi
+    volatile boolean baslangicGoruldu = false;
+    private long sayacMs = 0, sayacZamani = 0;
+
     /** Teşhis için: her koddan gelen son değer. */
     final java.util.TreeMap<Integer, String> sonDegerler = new java.util.TreeMap<>();
 
@@ -71,6 +76,8 @@ final class FytBt {
         baglanti = new ServiceConnection() {
             @Override
             public void onServiceConnected(ComponentName name, IBinder servis) {
+                sarkiAnahtari = null;
+                baslangicGoruldu = false;
                 btModul = modulAl(servis, MODUL_BT);
                 anaModul = modulAl(servis, MODUL_ANA);
                 if (btModul != null) {
@@ -106,6 +113,8 @@ final class FytBt {
     }
 
     void durdur() {
+        sarkiAnahtari = null;
+        baslangicGoruldu = false;
         if (baglanti == null) return;
         try {
             ctx.unbindService(baglanti);
@@ -118,14 +127,23 @@ final class FytBt {
 
     /** Şu anki çalma konumu (ms), çalıyorsa geçen süre eklenir. */
     long konum() {
-        if (!konumGeldi) return -1;
+        if (!konumGeldi) {
+            if (!baslangicGoruldu) return -1;
+            long k = sayacMs;
+            if (caliyor && sayacZamani > 0) k += SystemClock.elapsedRealtime() - sayacZamani;
+            if (sureMs > 0) k = Math.min(k, sureMs);
+            return Math.max(0, k);
+        }
         long k = konumMs;
         if (caliyor && konumZamani > 0) k += SystemClock.elapsedRealtime() - konumZamani;
         if (sureMs > 0) k = Math.min(k, sureMs);
         return Math.max(0, k);
     }
 
-    void onceki() { btKomut(C_ONCEKI); }
+    void onceki() {
+        basaSardiMiKontrol(baslik + "|" + sanatci);
+        btKomut(C_ONCEKI);
+    }
     void sonraki() { btKomut(C_SONRAKI); }
     void oynatDuraklat() { btKomut(C_OYNAT_DURAKLAT); }
 
@@ -211,8 +229,8 @@ final class FytBt {
             return;
         }
         switch (kod) {
-            case U_BASLIK: baslik = yazi; break;
-            case U_SANATCI: sanatci = yazi; break;
+            case U_BASLIK: baslik = yazi; sarkiDegistiMi(); break;
+            case U_SANATCI: sanatci = yazi; sarkiDegistiMi(); break;
             case U_ALBUM: album = yazi; break;
             case U_SURE: if (sayi > 0) sureMs = sayi; break;
             case U_SURE_2: if (sayi > 0) sureMs = sayi; break;
@@ -222,17 +240,52 @@ final class FytBt {
                 konumZamani = SystemClock.elapsedRealtime();
                 konumGeldi = true;
                 break;
-            case U_DURUM:
+            case U_DURUM: {
+                boolean yeni = sayi == 1;
                 if (konumGeldi) {
                     konumMs = konum();
                     konumZamani = SystemClock.elapsedRealtime();
                 }
-                caliyor = sayi == 1;
+                long simdi = SystemClock.elapsedRealtime();
+                if (caliyor && !yeni && sayacZamani > 0) {          // duraklatıldı
+                    sayacMs += simdi - sayacZamani;
+                    sayacZamani = 0;
+                } else if (!caliyor && yeni) {                       // devam etti
+                    sayacZamani = simdi;
+                }
+                caliyor = yeni;
                 break;
+            }
             default: return;
         }
         sonGuncelleme = System.currentTimeMillis();
         haberVer();
+    }
+
+    /** Başlık/sanatçı değiştiyse yeni şarkı başladı: sayacı sıfırdan başlat. */
+    private void sarkiDegistiMi() {
+        String anahtar = baslik + "|" + sanatci;
+        if (anahtar.equals(sarkiAnahtari)) return;
+        if (baslik == null || baslik.isEmpty()) return;
+        boolean ilkGelis = sarkiAnahtari == null;   // bağlanınca gelen ilk şarkı: ortasından girmiş olabiliriz
+        sarkiAnahtari = anahtar;
+        sureMs = 0;                                 // yeni şarkının süresi ayrıca gelecek
+        baslangicGoruldu = !ilkGelis;
+        sayacMs = 0;
+        sayacZamani = caliyor ? SystemClock.elapsedRealtime() : 0;
+    }
+
+    /** Önceki tuşu aynı şarkıyı başa sardıysa (başlık değişmediyse) sayacı sıfırla. */
+    private void basaSardiMiKontrol(String onceki) {
+        ana.postDelayed(() -> {
+            String simdiki = baslik + "|" + sanatci;
+            if (simdiki.equals(onceki)) {
+                baslangicGoruldu = true;
+                sayacMs = 0;
+                sayacZamani = caliyor ? SystemClock.elapsedRealtime() : 0;
+                haberVer();
+            }
+        }, 1500);
     }
 
     private void haberVer() {

@@ -611,7 +611,8 @@ public class MainActivity extends Activity implements LocationListener {
             sb.append("   şarkı: ").append(fyt.baslik).append(" | ").append(fyt.sanatci)
                     .append(" | çalıyor=").append(fyt.caliyor)
                     .append(" | kaynak=").append(fyt.kaynakId)
-                    .append(" | süre=").append(fyt.sureMs).append(" konum=").append(fyt.konumMs).append('\n');
+                    .append(" | süre=").append(fyt.sureMs).append(" konum=").append(fyt.konumMs)
+                    .append(" | sayaç=").append(fyt.baslangicGoruldu ? sureYaz(Math.max(0, fyt.konum())) : "başlangıç görülmedi").append('\n');
             sb.append("   BT kodları (kod: son değer):\n");
             synchronized (fyt.sonDegerler) {
                 if (fyt.sonDegerler.isEmpty()) sb.append("      (henüz yok)\n");
